@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Service Triage Studio · LangGraph</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f1ede4;
+      --navy: #0f243e;
+      --navy-soft: #1e3a5f;
+      --text: #102136;
+      --text-muted: #4b5d73;
+      --border: #dfd9cc;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --teal: #0d9488;
+      --teal-bg: #ccfbf1;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --indigo: #4338ca;
+      --indigo-bg: #e0e7ff;
+      --shadow: 0 4px 18px rgba(15, 36, 62, 0.06);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    code, pre, .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--navy);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 5px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 0.84rem;
+    }
+
+    select {
+      border: none;
+      background: transparent;
+      color: var(--navy);
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .btn {
+      cursor: pointer;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--navy);
+      font-weight: 600;
+      padding: 7px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 180ms ease, border-color 180ms ease, transform 120ms ease;
+    }
+
+    .btn:hover { background: var(--surface-muted); border-color: #c9c0ae; }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .btn-primary:hover { background: var(--navy-soft); border-color: var(--navy-soft); }
+
+    /* Main split workspace */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(340px, 43%) minmax(420px, 57%);
+      gap: 18px;
+      padding: 18px 24px 24px;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fcfbf8;
+    }
+
+    .panel-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+
+    /* Left Column: Presets + Chat */
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      min-height: 640px;
+      max-height: calc(100vh - 110px);
+    }
+
+    .presets-wrap {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #faf8f3;
+    }
+
+    .presets-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .preset-chip {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--navy);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 160ms ease;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--amber);
+      background: #fffbeb;
+    }
+
+    .preset-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .empty-chat {
+      margin: auto;
+      text-align: center;
+      max-width: 340px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 14px 14px 4px 14px;
+      max-width: 85%;
+      font-size: 0.92rem;
+      box-shadow: 0 2px 8px rgba(15, 36, 62, 0.14);
+    }
+
+    .msg-meta {
+      font-size: 0.7rem;
+      opacity: 0.78;
+      margin-bottom: 3px;
+    }
+
+    .msg-agent {
+      align-self: flex-start;
+      background: #faf9f5;
+      border: 1px solid var(--border);
+      border-radius: 14px 14px 14px 4px;
+      padding: 12px 14px;
+      max-width: 94%;
+      width: 100%;
+      animation: msgIn 220ms ease-out;
+    }
+
+    .msg-typing {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      width: auto;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .typing-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      animation: dotPulse 1s infinite ease-in-out;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+    @keyframes dotPulse {
+      0%, 80%, 100% { opacity: 0.28; transform: scale(0.85); }
+      40% { opacity: 1; transform: scale(1.1); }
+    }
+
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-cat { background: var(--teal-bg); color: #0f766e; }
+    .badge-urgent { background: var(--red-bg); color: var(--red); }
+    .badge-emotion { background: var(--amber-bg); color: #92400e; }
+    .badge-conf { background: var(--indigo-bg); color: var(--indigo); }
+    .badge-err { background: var(--red-bg); color: var(--red); }
+
+    .agent-reply {
+      font-size: 0.93rem;
+      color: var(--text);
+      margin: 0 0 8px;
+    }
+
+    .agent-path-pill {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      display: inline-block;
+    }
+
+    .composer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      gap: 8px;
+    }
+
+    .composer input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 0.93rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fcfbf8;
+    }
+
+    /* Right Column: Animated Graph + Switchable Inspector */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .graph-stage {
+      padding: 14px 16px 12px;
+      background: radial-gradient(circle at top right, #fdfbf6, #f7f4ec);
+    }
+
+    svg#graphSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      max-height: 365px;
+    }
+
+    .edge-fixed {
+      stroke: #94a3b8;
+      stroke-width: 2;
+      fill: none;
+      transition: stroke 240ms ease, stroke-width 240ms ease;
+    }
+
+    .edge-cond {
+      stroke: #c0843d;
+      stroke-width: 2;
+      stroke-dasharray: 6 4;
+      fill: none;
+      opacity: 0.65;
+      transition: stroke 240ms ease, stroke-width 240ms ease, opacity 240ms ease;
+    }
+
+    .edge-active {
+      stroke: var(--teal) !important;
+      stroke-width: 3.5 !important;
+      opacity: 1 !important;
+      stroke-dasharray: none !important;
+    }
+
+    .edge-active-urgent {
+      stroke: var(--red) !important;
+      stroke-width: 3.5 !important;
+      opacity: 1 !important;
+      stroke-dasharray: none !important;
+    }
+
+    .node-box {
+      fill: #ffffff;
+      stroke: #cbd5e1;
+      stroke-width: 2;
+      rx: 10;
+      ry: 10;
+      transition: fill 220ms ease, stroke 220ms ease, filter 220ms ease;
+    }
+
+    .node-pill {
+      fill: var(--navy);
+      stroke: var(--navy);
+      stroke-width: 2;
+      rx: 14;
+      ry: 14;
+    }
+
+    .node-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      fill: var(--navy);
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .node-sub {
+      font-family: "Inter", sans-serif;
+      font-size: 9.5px;
+      fill: var(--text-muted);
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .node-pill-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      fill: #ffffff;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .node-visited .node-box {
+      fill: #ecfdf5;
+      stroke: var(--teal);
+      stroke-width: 2.6;
+    }
+
+    .node-current .node-box {
+      fill: #fef3c7;
+      stroke: var(--amber);
+      stroke-width: 3;
+      filter: drop-shadow(0 0 8px rgba(217, 119, 6, 0.35));
+    }
+
+    .node-urgent .node-box {
+      fill: #fef2f2;
+      stroke: var(--red);
+      stroke-width: 3;
+      filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.28));
+    }
+
+    .stream-bar {
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.79rem;
+    }
+
+    .step-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    .step-chip.active {
+      background: var(--teal-bg);
+      border-color: var(--teal);
+      color: #0f766e;
+    }
+
+    .step-chip.urgent {
+      background: var(--red-bg);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* Switchable Inspector Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.82rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      transition: all 160ms ease;
+    }
+
+    .tab-btn:hover { background: var(--surface-muted); color: var(--navy); }
+    .tab-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+    }
+
+    .inspector-body {
+      padding: 14px 18px;
+      min-height: 220px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .trace-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .trace-list li {
+      font-size: 0.82rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #faf8f3;
+      border-left: 3px solid var(--teal);
+    }
+
+    .trace-list li.is-neg { border-left-color: var(--amber); background: #fffbeb; }
+    .trace-list li.is-err { border-left-color: var(--red); background: #fef2f2; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .subcard {
+      background: #faf8f3;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .subcard h4 {
+      margin: 0 0 8px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 82px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.79rem;
+      margin-bottom: 6px;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: #e7e2d7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+      transition: width 300ms ease;
+    }
+
+    .belief-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      padding: 4px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .belief-row:last-child { border-bottom: none; }
+
+    .ticket-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .ticket-table th, .ticket-table td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .ticket-table th {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; padding: 14px; }
+      .left-col { max-height: 540px; }
+      .metrics-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/>
+          <path d="M8.5 7.5 11 15M15.5 7.5 13 15"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Customer Service Triage Studio</h1>
+        <p>LangGraph StateGraph · Rules + TF-IDF Cosine Similarity + (Strength, Confidence) Beliefs + Local Tools</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <label class="control-group" for="customerSelect">
+        <span>Customer:</span>
+        <select id="customerSelect">
+          <option value="">Guest (No prior)</option>
+          <option value="CUST-1">CUST-1 · Amina (VIP, 2 tickets)</option>
+          <option value="CUST-2">CUST-2 · Dawit (Standard)</option>
+        </select>
+      </label>
+
+      <label class="control-group" for="speedSelect">
+        <span>Step Speed:</span>
+        <select id="speedSelect">
+          <option value="450">Demo (450ms)</option>
+          <option value="180">Fast (180ms)</option>
+          <option value="0">Instant</option>
+        </select>
+      </label>
+
+      <button id="resetBtn" class="btn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+        Reset Tickets
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: Interactive Chat + One-Click Preset Chips -->
+    <section class="panel left-col" aria-label="Interactive Triage Chat">
+      <div class="panel-header">
+        <h2 class="panel-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          Live Customer Inquiry
+        </h2>
+        <span class="mono" style="font-size:0.75rem;color:var(--text-muted);">POST /api/triage</span>
+      </div>
+
+      <div class="presets-wrap">
+        <div class="presets-label">One-Click Presentation Scenarios</div>
+        <div id="presetGrid" class="preset-grid"></div>
+      </div>
+
+      <div id="chatLog" class="chat-log">
+        <div class="empty-chat">
+          Click any presentation chip above or type a customer message below to watch <strong>LangGraph</strong> route, score beliefs, call tools, and reply live.
+        </div>
+      </div>
+
+      <form id="chatForm" class="composer">
+        <input id="messageInput" type="text" placeholder="Type a customer message (e.g. Where is package ORD-200?)..." autocomplete="off" />
+        <button class="btn btn-primary" type="submit">
+          Run Agent
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+          </svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- RIGHT: Animated Graph + Switchable Inspector -->
+    <section class="right-col">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>
+            </svg>
+            Live LangGraph Execution Map (<span class="mono">app.stream()</span>)
+          </h2>
+          <span id="liveStatusText" class="mono" style="font-size:0.76rem;color:var(--text-muted);">Idle</span>
+        </div>
+
+        <div class="graph-stage">
+          <svg id="graphSvg" viewBox="0 0 780 355" role="img" aria-label="LangGraph customer triage node graph">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+              </marker>
+              <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+              </marker>
+              <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+              </marker>
+            </defs>
+
+            <!-- Fixed & Conditional Edges -->
+            <path id="edge-start-input" class="edge-fixed" d="M 64 176 L 96 176" marker-end="url(#arrow)"/>
+            <path id="edge-input-triage" class="edge-cond" d="M 198 176 L 242 176" marker-end="url(#arrow)"/>
+            <path id="edge-input-output" class="edge-cond" d="M 147 204 C 147 338, 635 338, 635 204" marker-end="url(#arrow)"/>
+
+            <!-- Triage to Desks / Escalate -->
+            <path id="edge-triage-escalate" class="edge-cond" d="M 352 154 C 390 110, 405 34, 434 34" marker-end="url(#arrow)"/>
+            <path id="edge-triage-billing" class="edge-cond" d="M 352 162 C 390 128, 405 90, 434 90" marker-end="url(#arrow)"/>
+            <path id="edge-triage-technical" class="edge-cond" d="M 352 170 C 390 156, 405 146, 434 146" marker-end="url(#arrow)"/>
+            <path id="edge-triage-shipping" class="edge-cond" d="M 352 182 C 390 194, 405 202, 434 202" marker-end="url(#arrow)"/>
+            <path id="edge-triage-general" class="edge-cond" d="M 352 190 C 390 228, 405 258, 434 258" marker-end="url(#arrow)"/>
+            <path id="edge-triage-complaint" class="edge-cond" d="M 352 198 C 390 264, 405 314, 434 314" marker-end="url(#arrow)"/>
+
+            <!-- Desks to Output -->
+            <path id="edge-escalate-output" class="edge-fixed" d="M 548 34 C 584 34, 598 130, 622 156" marker-end="url(#arrow)"/>
+            <path id="edge-billing-output" class="edge-fixed" d="M 548 90 C 584 90, 598 144, 616 162" marker-end="url(#arrow)"/>
+            <path id="edge-technical-output" class="edge-fixed" d="M 548 146 L 598 168" marker-end="url(#arrow)"/>
+            <path id="edge-shipping-output" class="edge-fixed" d="M 548 202 L 598 184" marker-end="url(#arrow)"/>
+            <path id="edge-general-output" class="edge-fixed" d="M 548 258 C 584 258, 598 208, 616 190" marker-end="url(#arrow)"/>
+            <path id="edge-complaint-output" class="edge-fixed" d="M 548 314 C 584 314, 598 220, 622 196" marker-end="url(#arrow)"/>
+
+            <path id="edge-output-end" class="edge-fixed" d="M 684 176 L 714 176" marker-end="url(#arrow)"/>
+
+            <!-- Nodes -->
+            <g id="node-START">
+              <rect class="node-pill" x="8" y="160" width="54" height="32"/>
+              <text class="node-pill-label" x="35" y="176">START</text>
+            </g>
+
+            <g id="node-input">
+              <rect class="node-box" x="100" y="148" width="96" height="56"/>
+              <text class="node-label" x="148" y="169">input</text>
+              <text class="node-sub" x="148" y="189">clean &amp; validate</text>
+            </g>
+
+            <g id="node-triage">
+              <rect class="node-box" x="246" y="146" width="106" height="60"/>
+              <text class="node-label" x="299" y="168">triage</text>
+              <text class="node-sub" x="299" y="189">rules + TF-IDF + beliefs</text>
+            </g>
+
+            <g id="node-escalate">
+              <rect class="node-box" x="438" y="12" width="110" height="44"/>
+              <text class="node-label" x="493" y="29">escalate</text>
+              <text class="node-sub" x="493" y="45">urgent human handoff</text>
+            </g>
+
+            <g id="node-billing">
+              <rect class="node-box" x="438" y="68" width="110" height="44"/>
+              <text class="node-label" x="493" y="85">billing</text>
+              <text class="node-sub" x="493" y="101">invoice + KB + ticket</text>
+            </g>
+
+            <g id="node-technical">
+              <rect class="node-box" x="438" y="124" width="110" height="44"/>
+              <text class="node-label" x="493" y="141">technical</text>
+              <text class="node-sub" x="493" y="157">KB login / tech ticket</text>
+            </g>
+
+            <g id="node-shipping">
+              <rect class="node-box" x="438" y="180" width="110" height="44"/>
+              <text class="node-label" x="493" y="197">shipping</text>
+              <text class="node-sub" x="493" y="213">order + carrier alerts</text>
+            </g>
+
+            <g id="node-general">
+              <rect class="node-box" x="438" y="236" width="110" height="44"/>
+              <text class="node-label" x="493" y="253">general</text>
+              <text class="node-sub" x="493" y="269">info / KB / clarify</text>
+            </g>
+
+            <g id="node-complaint">
+              <rect class="node-box" x="438" y="292" width="110" height="44"/>
+              <text class="node-label" x="493" y="309">complaint</text>
+              <text class="node-sub" x="493" y="325">human escalation</text>
+            </g>
+
+            <g id="node-output">
+              <rect class="node-box" x="602" y="148" width="82" height="56"/>
+              <text class="node-label" x="643" y="169">output</text>
+              <text class="node-sub" x="643" y="189">finalize</text>
+            </g>
+
+            <g id="node-END">
+              <rect class="node-pill" x="718" y="160" width="54" height="32"/>
+              <text class="node-pill-label" x="745" y="176">END</text>
+            </g>
+
+            <text x="392" y="346" class="node-sub" style="fill:#92400e;">Solid lines: fixed edges · Dashed lines: conditional runtime edges (after_input, route)</text>
+          </svg>
+
+          <div id="streamBar" class="stream-bar">
+            <span style="font-weight:700;color:var(--navy);">Stream Path:</span>
+            <span style="color:var(--text-muted);">Waiting for inquiry...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Switchable Inspector Drawer -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="tabs" role="tablist">
+            <button class="tab-btn active" data-tab="traceTab" type="button">Why Trace</button>
+            <button class="tab-btn" data-tab="beliefsTab" type="button">Beliefs, Emotion &amp; Scores</button>
+            <button class="tab-btn" data-tab="toolsTab" type="button">Tools &amp; Tickets</button>
+          </div>
+          <span id="ticketCountBadge" class="badge badge-conf">0 Tickets</span>
+        </div>
+
+        <div class="inspector-body">
+          <div id="traceTab" class="tab-pane active">
+            <ul id="traceList" class="trace-list">
+              <li>Send a message to inspect the node-by-node reasoning trace.</li>
+            </ul>
+          </div>
+
+          <div id="beliefsTab" class="tab-pane">
+            <div class="metrics-grid">
+              <div class="subcard">
+                <h4>Department Scores (Rules + TF-IDF)</h4>
+                <div id="scoreBars">Run an inquiry to see scores.</div>
+              </div>
+              <div class="subcard">
+                <h4>PLN Beliefs (Strength &amp; Confidence)</h4>
+                <div id="beliefDetails">Run an inquiry to see beliefs &amp; emotion.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="toolsTab" class="tab-pane">
+            <div class="metrics-grid">
+              <div class="subcard">
+                <h4>Tools Invoked This Run</h4>
+                <ul id="toolUsageList" class="trace-list">
+                  <li>No tools called yet.</li>
+                </ul>
+              </div>
+              <div class="subcard">
+                <h4>Created Tickets Log</h4>
+                <table class="ticket-table">
+                  <thead><tr><th>Ticket ID</th><th>Team</th><th>Status</th></tr></thead>
+                  <tbody id="ticketsBody">
+                    <tr><td colspan="3" style="color:var(--text-muted);">No tickets yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const presetGrid = document.getElementById("presetGrid");
+    const chatLog = document.getElementById("chatLog");
+    const chatForm = document.getElementById("chatForm");
+    const messageInput = document.getElementById("messageInput");
+    const customerSelect = document.getElementById("customerSelect");
+    const speedSelect = document.getElementById("speedSelect");
+    const resetBtn = document.getElementById("resetBtn");
+    const streamBar = document.getElementById("streamBar");
+    const liveStatusText = document.getElementById("liveStatusText");
+    const traceList = document.getElementById("traceList");
+    const scoreBars = document.getElementById("scoreBars");
+    const beliefDetails = document.getElementById("beliefDetails");
+    const toolUsageList = document.getElementById("toolUsageList");
+    const ticketsBody = document.getElementById("ticketsBody");
+    const ticketCountBadge = document.getElementById("ticketCountBadge");
+
+    const ALL_NODES = ["input", "triage", "escalate", "billing", "technical", "shipping", "general", "complaint", "output"];
+    let isAnimating = false;
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function clearGraphHighlights() {
+      ALL_NODES.forEach((n) => {
+        const el = document.getElementById(`node-${n}`);
+        if (el) el.classList.remove("node-visited", "node-current", "node-urgent");
+      });
+      document.querySelectorAll("#graphSvg path").forEach((p) => {
+        p.classList.remove("edge-active", "edge-active-urgent");
+        p.setAttribute("marker-end", "url(#arrow)");
+      });
+    }
+
+    function activateEdge(edgeId, isUrgent) {
+      const edge = document.getElementById(edgeId);
+      if (!edge) return;
+      edge.classList.add(isUrgent ? "edge-active-urgent" : "edge-active");
+      edge.setAttribute("marker-end", isUrgent ? "url(#arrowRed)" : "url(#arrowTeal)");
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function updateTicketsTable(tickets) {
+      ticketCountBadge.textContent = `${tickets.length} Ticket${tickets.length === 1 ? "" : "s"}`;
+      if (!tickets.length) {
+        ticketsBody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">No tickets yet.</td></tr>';
+        return;
+      }
+      ticketsBody.innerHTML = tickets
+        .slice()
+        .reverse()
+        .map((t) => `<tr><td class="mono">${escapeHtml(t.id)}</td><td>${escapeHtml(t.team)}</td><td>${escapeHtml(t.status)}</td></tr>`)
+        .join("");
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderInspector(data) {
+      const s = data.state;
+      const trace = s.trace || [];
+
+      traceList.innerHTML = trace
+        .map((line) => {
+          let cls = "";
+          if (line.includes("negated") || line.includes("suppressed")) cls = "is-neg";
+          if (line.includes("error") || line.includes("failed")) cls = "is-err";
+          return `<li class="${cls} mono">${escapeHtml(line)}</li>`;
+        })
+        .join("");
+
+      const scores = s.scores || {};
+      const cats = ["complaint", "billing", "shipping", "technical", "general"];
+      const maxVal = Math.max(4, ...Object.values(scores).map(Number));
+      scoreBars.innerHTML = cats
+        .map((cat) => {
+          const val = Number(scores[cat] || 0);
+          const pct = Math.round((val / maxVal) * 100);
+          return `
+            <div class="bar-row">
+              <span class="mono">${cat}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+              <span class="mono" style="text-align:right;">${val}</span>
+            </div>`;
+        })
+        .join("");
+
+      const b = s.beliefs || {};
+      const topic = b.topic || {};
+      const emo = b.emotion || {};
+      const urg = b.urgency || {};
+      const revs = b.revisions || [];
+      beliefDetails.innerHTML = `
+        <div class="belief-row"><span>Topic (${escapeHtml(topic.label || s.category)})</span><span class="mono">s=${topic.strength ?? 0} · c=${topic.confidence ?? 0}</span></div>
+        <div class="belief-row"><span>Emotion (${escapeHtml(emo.label || s.emotion)})</span><span class="mono">s=${emo.strength ?? 0} · c=${emo.confidence ?? 0}</span></div>
+        <div class="belief-row"><span>Urgency (${urg.active ? "ACTIVE" : "normal"})</span><span class="mono">s=${urg.strength ?? 0} · c=${urg.confidence ?? 0}</span></div>
+        ${revs.length ? `<div style="margin-top:8px;font-size:0.76rem;color:#92400e;"><strong>Revisions:</strong> ${revs.map(escapeHtml).join("; ")}</div>` : ""}
+      `;
+
+      const toolLines = trace.filter((l) =>
+        l.includes("lookup_") || l.includes("search_kb") || l.includes("check_carrier") || l.includes("create_ticket") || l.includes("ticket") || l.includes("escalate:")
+      );
+      toolUsageList.innerHTML = toolLines.length
+        ? toolLines.map((l) => `<li class="mono">${escapeHtml(l)}</li>`).join("")
+        : "<li>No backend tools were needed for this inquiry.</li>";
+
+      updateTicketsTable(data.tickets || []);
+    }
+
+    async function animatePath(data, onStep = null) {
+      const steps = data.steps || [];
+      const s = data.state;
+      const delay = Number(speedSelect.value);
+      const isUrgentOrErr = Boolean(s.urgent) || s.status === "error";
+
+      clearGraphHighlights();
+      streamBar.innerHTML = '<span style="font-weight:700;color:var(--navy);">Stream Path:</span>';
+      liveStatusText.textContent = "Streaming...";
+
+      let prev = "START";
+      for (let i = 0; i < steps.length; i++) {
+        const step = steps[i];
+        const node = step.node;
+        const updates = step.updates || {};
+        const summary = updates.action || updates.category || updates.status || "ok";
+
+        activateEdge(`edge-${prev.toLowerCase()}-${node}`, isUrgentOrErr && (node === "escalate" || s.status === "error"));
+
+        ALL_NODES.forEach((n) => {
+          const el = document.getElementById(`node-${n}`);
+          if (el) el.classList.remove("node-current");
+        });
+
+        const nodeEl = document.getElementById(`node-${node}`);
+        if (nodeEl) {
+          nodeEl.classList.add("node-visited", "node-current");
+          if (node === "escalate" || (node === "input" && s.status === "error")) {
+            nodeEl.classList.add("node-urgent");
+          }
+        }
+
+        const chip = document.createElement("span");
+        chip.className = `step-chip mono ${node === "escalate" || s.status === "error" ? "urgent" : "active"}`;
+        chip.textContent = `${node} (${summary})`;
+        streamBar.appendChild(chip);
+
+        if (onStep) onStep(node, summary);
+        prev = node;
+        if (delay > 0) await sleep(delay);
+      }
+
+      activateEdge("edge-output-end", isUrgentOrErr);
+      ALL_NODES.forEach((n) => {
+        const el = document.getElementById(`node-${n}`);
+        if (el) el.classList.remove("node-current");
+      });
+      liveStatusText.textContent = `Done · ${data.path.join(" -> ")}`;
+    }
+
+    function appendUserAndThinking(message, customerId) {
+      const empty = chatLog.querySelector(".empty-chat");
+      if (empty) empty.remove();
+
+      const userDiv = document.createElement("div");
+      userDiv.className = "msg-user";
+      const displayMsg = message.trim() ? message : "(empty / whitespace input)";
+      userDiv.innerHTML = `${customerId ? `<div class="msg-meta">${escapeHtml(customerId)}</div>` : ""}${escapeHtml(displayMsg)}`;
+      chatLog.appendChild(userDiv);
+
+      const typingDiv = document.createElement("div");
+      typingDiv.className = "msg-agent msg-typing";
+      typingDiv.innerHTML = `
+        <span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="typing-label mono">Sending to LangGraph...</span>
+      `;
+      chatLog.appendChild(typingDiv);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return typingDiv;
+    }
+
+    function finalizeAgentBubble(bubbleEl, data) {
+      const s = data.state;
+      bubbleEl.className = "msg-agent";
+      bubbleEl.innerHTML = `
+        <div class="badges">
+          <span class="badge badge-cat">${escapeHtml(s.category || "unknown")}</span>
+          <span class="badge badge-emotion">emotion: ${escapeHtml(s.emotion || "calm")}</span>
+          <span class="badge badge-conf">confidence: ${s.confidence ?? 0}</span>
+          ${s.urgent ? '<span class="badge badge-urgent">URGENT</span>' : ""}
+          ${s.status === "error" ? '<span class="badge badge-err">INPUT ERROR</span>' : ""}
+        </div>
+        <p class="agent-reply">${escapeHtml(s.response || "")}</p>
+        <div class="agent-path-pill mono">${escapeHtml(data.path.join(" -> "))} · ${escapeHtml(s.action || "")}</div>
+      `;
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    async function runMessage(message, customerIdOverride = null) {
+      if (isAnimating) return;
+      isAnimating = true;
+      const customerId = customerIdOverride !== null ? customerIdOverride : customerSelect.value;
+      if (customerIdOverride !== null) customerSelect.value = customerIdOverride;
+
+      const bubbleEl = appendUserAndThinking(message, customerId);
+      const labelEl = bubbleEl.querySelector(".typing-label");
+
+      try {
+        const res = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, customer_id: customerId }),
+        });
+        const data = await res.json();
+        await animatePath(data, (node, summary) => {
+          if (labelEl) labelEl.textContent = `Running ${node} (${summary})...`;
+        });
+        renderInspector(data);
+        finalizeAgentBubble(bubbleEl, data);
+      } catch (err) {
+        bubbleEl.className = "msg-agent";
+        bubbleEl.innerHTML = '<p class="agent-reply" style="color:var(--red);">Could not reach local server.</p>';
+        liveStatusText.textContent = "Server error";
+      } finally {
+        isAnimating = false;
+      }
+    }
+
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const message = messageInput.value;
+      messageInput.value = "";
+      runMessage(message);
+    });
+
+    resetBtn.addEventListener("click", async () => {
+      const res = await fetch("/api/reset", { method: "POST" });
+      const data = await res.json();
+      updateTicketsTable(data.tickets || []);
+      liveStatusText.textContent = "Tickets reset";
+    });
+
+    async function init() {
+      const res = await fetch("/api/presets");
+      const data = await res.json();
+      updateTicketsTable(data.tickets || []);
+      presetGrid.innerHTML = "";
+      (data.presets || []).forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-chip";
+        btn.innerHTML = `<span class="preset-tag">${escapeHtml(p.tag)}</span><span>${escapeHtml(p.label)}</span>`;
+        btn.addEventListener("click", () => runMessage(p.message, p.customer_id || ""));
+        presetGrid.appendChild(btn);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

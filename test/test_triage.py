@@ -200,3 +200,14 @@ def test_priority2_belief_revision_and_customer_prior():
     assert gibberish["category"] == "general"
     assert gibberish["confidence"] <= 0.20
 
+
+def test_web_app_stream_payload():
+    from web_app import execute_triage_stream
+
+    payload = execute_triage_stream("I was charged twice on INV-100")
+    assert payload["path"] == ["input", "triage", "billing", "output"]
+    assert [step["node"] for step in payload["steps"]] == payload["path"]
+    assert payload["state"]["category"] == "billing"
+    assert payload["state"]["action"] == "check_duplicate_charge"
+    assert len(payload["tickets"]) >= 1
+
