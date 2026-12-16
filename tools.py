@@ -1,4 +1,7 @@
-# Simulated company systems. Each tool returns a status ("ok", "empty", or "error") and a result.
+#simulated company systems. Each tool returns a status  = ("ok", "empty", or "error") + result.
+
+ 
+#also LONGTERM MEMORY  (just as a lookup dicts right now) next = langgraph checkpointer Bonus = peTTa atom space
 INFO = {
     "hours": "We are open Monday to Friday, 9:00 to 17:00.",
     "shipping": "Standard shipping takes 3-5 business days; express takes 1-2 business days.",
@@ -10,15 +13,13 @@ ORDERS = {
 }
 
 
-def lookup_info(topic: str) -> dict:
-    """Look up static company information for a topic."""
+def lookup_info(topic: str) -> dict:  #look up static company info for a topic
     if topic in INFO:
         return {"status": "ok", "result": INFO[topic]}
     return {"status": "empty", "result": ""}
 
 
-def lookup_order(order_id: str) -> dict:
-    """Look up simulated shipping status by order ID."""
+def lookup_order(order_id: str) -> dict:  #look up simulated shipping status by order ID
     if not order_id:
         return {"status": "empty", "result": ""}
     normalized = order_id.upper()

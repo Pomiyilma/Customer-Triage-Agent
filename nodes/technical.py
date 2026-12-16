@@ -4,8 +4,7 @@ from nodes.helpers import open_ticket_or_fallback
 from state import TriageState
 
 
-def technical_node(state: TriageState) -> dict:
-    """Handle technical issues, guiding login resets or opening a tech ticket."""
+def technical_node(state: TriageState) -> dict:  #handle technical issues, guiding login resets or opening a tech ticket
     text = state["message"].lower()
 
     if re.search(r"log ?in|password", text):

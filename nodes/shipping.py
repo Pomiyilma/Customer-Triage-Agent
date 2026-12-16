@@ -5,8 +5,7 @@ from nodes.helpers import open_ticket_or_fallback
 from state import TriageState
 
 
-def shipping_node(state: TriageState) -> dict:
-    """Handle shipping inquiries via order lookup, policy info, or a shipping ticket."""
+def shipping_node(state: TriageState) -> dict:  #handle shipping inquiries via order lookup, policy info, or a shipping ticket
     text = state["message"]
     order_match = re.search(r"\bORD-\d+\b", text, re.IGNORECASE)
 

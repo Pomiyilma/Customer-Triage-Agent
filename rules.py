@@ -1,6 +1,8 @@
-# phrase -> points. A bigger number means stronger evidence.
-# Longer phrases are matched before shorter ones so multi-word signals are not double-counted.
-RULES = {
+# phrase -> points, high = stronger evidence  (how strongly connected is the phrase with the category)
+# Longer phrases are matched before shorter ones so multi-word signals are not double-counted
+
+#dictionary of dictionary
+RULES = {   #in each 5 category: what phrases are in there AND what their weight/score is   
     "billing": {
         "no refund": 3, "charged": 3, "charge": 3, "refund": 3,
         "invoice": 2, "payment": 2, "pay": 1, "bill": 2, "billed": 2,
@@ -28,7 +30,7 @@ RULES = {
     },
 }
 
-# If two desks tie, the one listed first wins.
+# IF TIE = THIS IS THE ORDER
 PRIORITY = ["complaint", "billing", "shipping", "technical", "general"]
 
 NEGATORS = {"not", "no", "never", "non"}

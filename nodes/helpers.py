@@ -7,7 +7,8 @@ def open_ticket_or_fallback(
     reply_prefix: str,
     node_name: str | None = None,
 ) -> dict:
-    """Create a ticket and fall back gracefully if the ticketing tool fails."""
+
+    #create a ticket and fall back if the ticketing tool fails
     label = node_name or team
     ticket_res = tools.create_ticket(team)
     if ticket_res.get("status") != "ok":

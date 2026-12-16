@@ -11,7 +11,7 @@ from nodes.technical import technical_node
 from nodes.triage import triage_node
 from state import TriageState
 
-DESKS = {
+DESKS = {   #mapping category name TO func 
     "billing": billing_node,
     "technical": technical_node,
     "shipping": shipping_node,
@@ -19,23 +19,20 @@ DESKS = {
     "complaint": complaint_node,
 }
 
-
-def after_input(state: TriageState) -> str:
-    """Short-circuit invalid or empty inputs straight to output."""
+#ROUTING Func 1
+def after_input(state: TriageState) -> str: 
     if state.get("status") == "error":
         return "output"
     return "triage"
 
-
-def route(state: TriageState) -> str:
-    """Route urgent inquiries to escalation; otherwise route by category."""
-    if state.get("urgent"):
+#ROUTING Func 2
+def route(state: TriageState) -> str: #route urgent inquiries to escalation, otherwise route by category
+    if state.get("urgent"):  #overrides normal desk path
         return "escalate"
     return state["category"]
 
 
 def build_graph():
-    """Build and compile the customer service triage StateGraph."""
     graph = StateGraph(TriageState)
 
     graph.add_node("input", input_node)
@@ -48,8 +45,8 @@ def build_graph():
         graph.add_edge(name, "output")
 
     graph.add_edge(START, "input")
-    graph.add_conditional_edges("input", after_input, ["triage", "output"])
-    graph.add_conditional_edges("triage", route, [*DESKS, "escalate"])
+    graph.add_conditional_edges("input", after_input, ["triage", "output"])  #validity
+    graph.add_conditional_edges("triage", route, [*DESKS, "escalate"])  #escalation
     graph.add_edge("escalate", "output")
     graph.add_edge("output", END)
 

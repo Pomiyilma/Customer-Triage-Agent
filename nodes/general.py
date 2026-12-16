@@ -2,8 +2,7 @@ import tools
 from state import TriageState
 
 
-def general_node(state: TriageState) -> dict:
-    """Handle general inquiries via info lookup or a clarifying prompt."""
+def general_node(state: TriageState) -> dict:  #handle general inquiries via info lookup or a clarifying prompt
     info = {"status": "empty", "result": ""}
     if "hours" in state["message"].lower():
         info = tools.lookup_info("hours")

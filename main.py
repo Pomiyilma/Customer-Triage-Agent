@@ -17,10 +17,11 @@ EXAMPLES = [
 
 
 def run_with_stream(app, message: str, print_steps: bool = True) -> tuple[dict, list[str]]:
-    """Execute the graph using app.stream(), printing each node step as it runs."""
+
     state: dict = {"message": message, "trace": []}
     path: list[str] = []
 
+#OBSERVABILITY
     for step in app.stream({"message": message, "trace": []}, stream_mode="updates"):
         for node_name, updates in step.items():
             path.append(node_name)

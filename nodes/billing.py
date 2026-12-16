@@ -2,8 +2,7 @@ from nodes.helpers import open_ticket_or_fallback
 from state import TriageState
 
 
-def billing_node(state: TriageState) -> dict:
-    """Handle billing inquiries and open a billing support ticket."""
+def billing_node(state: TriageState) -> dict:  #handle billing inquiries and open a billing support ticket
     text = state["message"].lower()
 
     if "refund" in text:

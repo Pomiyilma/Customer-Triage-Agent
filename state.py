@@ -1,8 +1,9 @@
 import operator
 from typing import Annotated, TypedDict
 
+ #state (Short term memory) , everything known about 1 customer 
 
-class TriageState(TypedDict):
+class TriageState(TypedDict):    
     message: str
     category: str
     urgent: bool
@@ -10,4 +11,4 @@ class TriageState(TypedDict):
     status: str
     action: str
     response: str
-    trace: Annotated[list, operator.add]
+    trace: Annotated[list, operator.add]     #each node says "i did this" ==== old_trace + new_trace

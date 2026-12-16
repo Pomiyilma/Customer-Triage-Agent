@@ -1,8 +1,129 @@
-# Execution Demonstration
+# Visual Flow & Execution Demonstration
 
-Captured output from running `python main.py` (showing `app.stream()` step-by-step execution and `trace` reasoning) and `python -m pytest -v`.
+Open this file in **Markdown Preview** (VS Code: `Ctrl+Shift+V`, or on GitHub) to see the entire LangGraph Triage Agent visualized end-to-end alongside the real captured runs of `main.py` and `pytest -v`.
 
-## 1. `main.py` Run Output
+---
+
+## 1. Full-Circle System Visualization (Nodes, Edges, Rules & Tools)
+
+Every customer message enters at `START`, updates the shared `TriageState` clipboard as it moves through solid (fixed) and dashed (conditional) edges, and exits at `END`.
+
+```mermaid
+flowchart TD
+    USER(["Customer Message + Empty Trace"]) --> START_NODE([START])
+    START_NODE --> INPUT["input node (nodes/input.py): Clean whitespace & validate"]
+
+    INPUT -.->|"status == 'error' (empty/invalid)"| OUTPUT
+    INPUT -.->|"status == 'ok'"| TRIAGE["triage node (nodes/triage.py): Score rules, check negation & urgency"]
+
+    RULES[("rules.py: RULES, PRIORITY, NEGATORS, URGENT_PHRASES")] -.->|"read by"| TRIAGE
+
+    TRIAGE -.->|"urgent == True"| ESCALATE["escalate node (nodes/escalate.py): Urgent human handoff"]
+    TRIAGE -.->|"category == 'billing'"| BILLING["billing node (nodes/billing.py): Refund / duplicate / account"]
+    TRIAGE -.->|"category == 'technical'"| TECHNICAL["technical node (nodes/technical.py): Login help / tech ticket"]
+    TRIAGE -.->|"category == 'shipping'"| SHIPPING["shipping node (nodes/shipping.py): Order lookup / delivery"]
+    TRIAGE -.->|"category == 'general'"| GENERAL["general node (nodes/general.py): Info lookup / clarify"]
+    TRIAGE -.->|"category == 'complaint'"| COMPLAINT["complaint node (nodes/complaint.py): Escalate complaint"]
+
+    ESCALATE --> HELPERS
+    BILLING --> HELPERS
+    TECHNICAL --> HELPERS
+    COMPLAINT --> HELPERS
+    SHIPPING --> HELPERS
+    SHIPPING --> TOOLS
+    GENERAL --> TOOLS
+
+    HELPERS["helpers.py: open_ticket_or_fallback()"] --> TOOLS[("tools.py: create_ticket, lookup_order, lookup_info")]
+    TOOLS -.->|"status == 'ok' or 'degraded' fallback"| OUTPUT
+
+    ESCALATE --> OUTPUT
+    BILLING --> OUTPUT
+    TECHNICAL --> OUTPUT
+    SHIPPING --> OUTPUT
+    GENERAL --> OUTPUT
+    COMPLAINT --> OUTPUT
+
+    OUTPUT["output node (nodes/output.py): Stamp trace finished"] --> END_NODE([END])
+    END_NODE --> RESULT(["Final TriageState + app.stream() Path"])
+
+    classDef entry fill:#0f172a,color:#f8fafc,stroke:#334155,stroke-width:2px;
+    classDef core fill:#1e3a8a,color:#f8fafc,stroke:#60a5fa,stroke-width:2px;
+    classDef desk fill:#065f46,color:#ecfdf5,stroke:#34d399,stroke-width:2px;
+    classDef urgent fill:#991b1b,color:#fef2f2,stroke:#f87171,stroke-width:2px;
+    classDef support fill:#78350f,color:#fffbeb,stroke:#fbbf24,stroke-width:2px;
+
+    class START_NODE,END_NODE entry;
+    class INPUT,TRIAGE,OUTPUT core;
+    class BILLING,TECHNICAL,SHIPPING,GENERAL,COMPLAINT desk;
+    class ESCALATE urgent;
+    class RULES,HELPERS,TOOLS support;
+```
+
+**Legend:**
+- **Solid arrows (`--->`)**: Fixed edges (`add_edge`) — always transition to the next node.
+- **Dashed arrows (`-.->`)**: Conditional edges (`add_conditional_edges`) or data/tool calls — chosen dynamically at runtime from `TriageState`.
+
+---
+
+## 2. Full-Circle Execution Sequence (How One Run Moves Step-by-Step)
+
+This sequence shows how `main.py` watches each step live via `app.stream()`, while `TriageState` accumulates updates and `trace` appends lines via `operator.add`:
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant Runner as main.py (app.stream)
+    participant Input as input_node
+    participant Triage as triage_node
+    participant Desk as billing_node / escalate_node
+    participant Tools as helpers + tools.py
+    participant Output as output_node
+
+    Customer->>Runner: "Urgent: my payment failed"
+    Runner->>Input: {message, trace: []}
+    Input-->>Runner: [stream] status="ok", cleaned message
+    Runner->>Triage: updated TriageState
+    Triage-->>Runner: [stream] category="billing", urgent=True, scores, trace+
+    Note over Runner,Desk: route() sees urgent=True -> picks "escalate"
+    Runner->>Desk: updated TriageState
+    Desk->>Tools: create_ticket("urgent-billing")
+    Tools-->>Desk: {status: "ok", result: "URGENT-BILLING-001"}
+    Desk-->>Runner: [stream] action="escalate_to_human", response, trace+
+    Runner->>Output: updated TriageState
+    Output-->>Runner: [stream] trace+ "output: finished"
+    Runner-->>Customer: Path + Category + Action + Reply + Why (trace)
+```
+
+---
+
+## 3. The Four Distinct Path Shapes in Action
+
+```mermaid
+flowchart LR
+    subgraph P1["1. Standard Desk Path (Normal & Negated Urgency)"]
+        direction LR
+        A1([START]) --> A2[input] --> A3[triage] --> A4["billing / technical / shipping / general / complaint"] --> A5[output] --> A6([END])
+    end
+
+    subgraph P2["2. Urgent Escalation Path (Preserves Category)"]
+        direction LR
+        B1([START]) --> B2[input] --> B3[triage] --> B4[escalate] --> B5[output] --> B6([END])
+    end
+
+    subgraph P3["3. Invalid / Empty Input Failure (Short-Circuit)"]
+        direction LR
+        C1([START]) --> C2[input] -.->|"status == 'error'"| C3[output] --> C4([END])
+    end
+
+    subgraph P4["4. Tool Failure Recovery (Graceful Degradation)"]
+        direction LR
+        D1([START]) --> D2[input] --> D3[triage] --> D4["desk (status='degraded', fallback_manual_queue)"] --> D5[output] --> D6([END])
+    end
+```
+
+---
+
+## 4. Captured `main.py` Run Output (All 10 Scenarios)
 
 ```text
 Customer: I was charged twice this month
@@ -177,7 +298,9 @@ Why:
   - output: finished
 ```
 
-## 2. `pytest -v` Output
+---
+
+## 5. Captured `pytest -v` Output (19/19 Passed)
 
 ```text
 ============================= test session starts =============================
