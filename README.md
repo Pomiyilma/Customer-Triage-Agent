@@ -1,123 +1,200 @@
-# Customer Service Triage Agent (LangGraph)
+# Customer Service Triage Agent
 
-A deterministic, stateful customer service triage agent built with Python and **LangGraph** (`StateGraph`). It validates incoming customer messages, scores evidence across five departments (`billing`, `technical`, `shipping`, `general`, `complaint`), checks for negated descriptors and urgency, routes dynamically via conditional edges, executes simulated deterministic tools, and records a full execution trace.
+**Author:** Pomi Yilma  
+**Email:** pomiyilma@gmail.com  
+**Date:** 16 December 2026
 
-No paid APIs, LLMs, or GPUs are required.
+A single-agent customer service triage system built with Python and LangGraph. A customer writes a inquiry. The agent classifies it, chooses the next step from the current state, calls a local tool, and returns a category, a recommended action, and a reply without API call or LLM
 
 ---
 
-## Project Structure
+## What problem is being solved:
+
+A support desk receives mixed messages all day: a double charge, a crashing app, a late parcel, a question about opening hours, or an angry complaint. Someone has to decide which desk should handle it, what to do next, and what to tell the customer.
+
+This project is that first decision, running as a stateful agent. It fits a small support team that wants every message to leave a visible path: which node ran, which rule or similarity score fired, which tool answered, and what the customer was told. The company systems behind it are simulated in `tools.py`, so the agent can be demonstrated offline.
+
+---
+
+## What the agent does:
+
+1. Receives the inquiry and cleans it.
+2. Classifies it as **billing**, **technical**, **shipping**, **general**, or **complaint**.
+3. If the message is urgent, and the urgency is not negated, sends it to a human handoff while keeping the department (category) it detected.
+4. Otherwise opens the matching desk.
+5. The desk calls a deterministic tool and writes the action and the reply.
+6. Returns the final state, including a step-by-step trace.
+
+Example
+
+| Customer inquiry | Path |
+| --- | --- |
+| I was charged twice this month | billing |
+| The app crashes when I open it | technical |
+| What are your opening hours? | general |
+| This is unacceptable, worst service ever | complaint |
+| My refund failed with an error | billing |
+| I can’t log in to pay my invoice | technical |
+| Where is my package? Tracking ORD-100 shows it was shipped | shipping |
+| Urgent: my payment failed and I need access now | escalate, category stays billing |
+
+---
+
+## What type of Concepts is used : 
+
+The lecture distinguishes a fixed workflow from an agentic system: the next step is chosen at runtime from the current state. This project is one agent, one shared state, and one graph. Conditional edges make that choice.
+
+```mermaid
+flowchart LR
+    START((START)) --> INPUT((input))
+    INPUT -->|valid| TRIAGE((triage))
+    INPUT -->|empty| OUTPUT((output))
+    TRIAGE -->|urgent| ESC((escalate))
+    TRIAGE -->|category| DESK((one desk))
+    ESC --> OUTPUT
+    DESK --> OUTPUT
+    OUTPUT --> END((END))
+```
+
+| Ideas | Where they're applied |
+| --- | --- |
+| Perceive | `nodes/input.py` reads the message and starts the state |
+| Reason | `nodes/triage.py` scores evidence and decides the department and the urgency |
+| Plan | `graph.py` reads the state and returns the name of the next node |
+| Act | A desk node calls a tool and writes the reply |
+| Observe | Every tool returns `status` and `result`. The trace records what happened |
+| Short-term memory | `TriageState` in `state.py`. Nodes return only the fields they change. `trace` appends with `operator.add` |
+| Tools | `tools.py`. Local lookups for info, articles, orders, invoices, customers, carrier alerts, and tickets |
+| Environment | The customer message comes in. The reply and the trace go out. The tables in `tools.py` are the simulated company systems |
+| Conditional execution | `after_input()` and `route()` are the routers on the dashed arrows |
+| Termination | Every path reaches `output`, then `END`. There is no open loop |
+| Evaluation | `pytest` runs fixed inputs and checks the final state and the node path |
+
+**ReAct** The triage trace is the thought (`'charged' gives billing +3`, then `chose billing`). The desk’s tool call is the action. The tool dict is the observation. `output` finishes the lap. Rules and similarity stand in for an LLM thought, which is the approach this assignment allows. The graph does one lap per message.
+
+**One agent.** Billing, technical, shipping, general, complaint, and escalate are specialist nodes in the same graph. They share `TriageState`. One router decides. They are not separate agents negotiating a handoff.
+
+### How classification works
+
+`rules.py` holds weighted phrases. Triage matches the longest phrase first, so `opening hours` does not also score `hours`. A negator (`not`, `no`, `never`, `non`) in the two words before a phrase suppresses that phrase. `I received no refund` still scores billing, because `no refund` is itself a phrase. On a tie, priority is complaint, then billing, shipping, technical, and general.
+
+If no phrase scores any points, `classifier.py` is the fallback. It is an offline TF-IDF model with word n-grams and character n-grams, compared to a small set of prototype sentences by cosine similarity. A department at or above 0.22 receives `similarity × 4` as its score. No network call is made.
+
+`beliefs.py` then records three short-term beliefs: topic, emotion, and urgency. Each has a strength and a confidence. Confidence uses a PLN-style count, `0.5n / (1 + 0.5n)`, where `n` is how much evidence was seen. Emotion is detected with its own word list, so a furious customer with a delayed parcel can stay on shipping while the belief stores `furious`. The router itself reads `urgent` and `category`.
+
+### How a desk acts
+
+The desk does not classify again from scratch. It reads the message, calls the tool that fits, and writes `action` and `response`.
+
+| Desk | What it can do |
+| --- | --- |
+| Billing | Refund review, duplicate-charge check, or account review. Looks up `INV-###`, searches the knowledge base, opens a billing ticket |
+| Technical | Password-reset guidance from the knowledge base, or a tech ticket |
+| Shipping | `ORD-###` status. A delayed or lost order also checks the carrier alert and opens a ticket |
+| General | Opening hours, a knowledge-base answer, or a request for more detail |
+| Complaint | Opens a complaint ticket and tells the customer a person will follow up |
+| Escalate | Used only for urgency. Opens an `URGENT-<department>` ticket and keeps the detected category |
+
+`nodes/helpers.py` checks the ticket tool. If `create_ticket` returns a non-ok status, the run stays on the same path, sets `status` to `degraded`, and sets `action` to `fallback_manual_queue`. An empty or whitespace message never reaches triage: `status` is `error` and the path is `input → output`.
+
+---
+
+## Project structure
 
 ```text
 iCog-LangGraph-Triage/
-├── docs/
-│   ├── architecture.md      # Mermaid & ASCII graph diagrams, state contract, paths
-│   └── demo_output.md       # Captured main.py stream runs and pytest output
+├── main.py                 # runs the demo with app.stream(), accepts typed input
+├── graph.py                # StateGraph: nodes, fixed edges, conditional edges
+├── state.py                # TriageState, the shared short-term memory
+├── rules.py                # phrase scores, prototypes, emotion words, urgency, thresholds
+├── classifier.py           # TF-IDF + cosine similarity
+├── beliefs.py              # emotion, PLN-style confidence, belief revision
+├── tools.py                # simulated company tools
 ├── nodes/
-│   ├── billing.py           # Billing desk (refund, duplicate charge, account review)
-│   ├── complaint.py         # Complaint desk (human escalation)
-│   ├── escalate.py          # Urgent human handoff (preserves detected category)
-│   ├── general.py           # General desk (company info lookup or clarification)
-│   ├── helpers.py           # Shared ticket creation + graceful tool-failure fallback
-│   ├── input.py             # Input validation & whitespace normalization
-│   ├── output.py            # Terminal trace marker
-│   ├── shipping.py          # Shipping desk (order lookup, delivery issues, policy)
-│   ├── technical.py         # Technical desk (login guidance or tech ticket)
-│   └── triage.py            # Rule scoring, span deduplication, negation & urgency
+│   ├── input.py            # validate and clean
+│   ├── triage.py           # score, similarity, urgency, beliefs
+│   ├── billing.py
+│   ├── technical.py
+│   ├── shipping.py
+│   ├── general.py
+│   ├── complaint.py
+│   ├── escalate.py         # urgent human handoff
+│   ├── helpers.py          # ticket creation and tool-failure fallback
+│   └── output.py           # final trace line
 ├── test/
-│   └── test_triage.py       # Pytest suite (routing, stream paths, failures, edge cases)
-├── graph.py                 # StateGraph wiring and conditional routers
-├── main.py                  # Stream-based CLI runner (app.stream)
-├── rules.py                 # Weighted keyword rules, priority ties, negators, urgency
-├── state.py                 # TriageState TypedDict schema
-├── tools.py                 # Deterministic simulated tools (info, orders, tickets)
-└── requirements.txt         # Python dependencies
+│   └── test_triage.py      # deterministic pytest suite
+├── docs/
+│     └── demo_output.md
+└── requirements.txt
 ```
 
 ---
 
-## Setup
+## Setup and run
 
-### Linux / macOS / WSL
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
+Python 3.11 or newer.
 
-### Windows (PowerShell)
+**Windows (PowerShell)**
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
-
----
-
-## How to Run
-
-Run the predefined demonstration inquiries (using `app.stream()` to print each step live) followed by interactive mode:
-```bash
 python main.py
 ```
 
-Run the automated test suite:
+**macOS or Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+`python main.py` prints the prepared inquiries with the node path, category, action, reply, and trace, then waits:
+
+```text
+Type your own message, or press Enter to quit.
+>
+```
+
+Press Enter on an empty line to exit.
+
+**Tests**
+
 ```bash
 pytest -v
 ```
 
----
-
-## Architecture
-
-See [docs/architecture.md](docs/architecture.md) for the full Mermaid flowchart, ASCII diagram, and state specification.
-
-At runtime, each inquiry flows through a LangGraph `StateGraph`:
-1. **`input`**: Validates and normalizes the message. Empty or whitespace-only inputs set `status="error"` and short-circuit directly to `output` (`START -> input -> output -> END`).
-2. **`triage`**: Normalizes text (including contractions like `can't` -> `cannot` and `n't` -> `not`), scores phrases longest-first without overlapping double-counts, applies negation checks, selects the highest-scoring department (with `PRIORITY` tie-breaking), and checks for non-negated urgency.
-3. **Conditional routing (`route`)**:
-   - If `urgent == True`, routes to **`escalate`** (`input -> triage -> escalate -> output`).
-   - Otherwise routes to the chosen desk: **`billing`**, **`technical`**, **`shipping`**, **`general`**, or **`complaint`**.
-4. **Desk / Escalate nodes**: Call deterministic tools in `tools.py` (`lookup_info`, `lookup_order`, `create_ticket`). Every tool returns a structured `{"status": ..., "result": ...}` dict; failures degrade gracefully to `action="fallback_manual_queue"`.
-5. **`output`**: Finalizes the accumulated `trace` and exits.
+The suite covers the required inquiries, the shipping desk, `app.stream()` paths, negated urgency, empty input, a failed ticket tool, unclear input (`banana`), contradictory input (`It is not broken, I just want a refund`), invoice and order tool chains, the similarity fallback, and belief updates. These are deterministic cases: same input, same path, same action.
 
 ---
 
-## Design Decisions
+## Design choices
 
-1. **Weighted scoring + `PRIORITY` tie-breaker instead of first-match `if/elif`**:
-   - Mixed inquiries like `"My refund failed with an error"` contain keywords for multiple teams (`refund` +3 for `billing`, `error` +2 for `technical`). Weighted scoring picks `billing` deterministically and logs every rule contribution in `trace`.
-   - When two departments tie, `PRIORITY = ["complaint", "billing", "shipping", "technical", "general"]` resolves the tie predictably.
-2. **Longest-phrase-first span matching (`_overlaps`)**:
-   - Prevents a multi-word phrase like `"opening hours"` (+3) from also firing `"hours"` (+2) on the same substring. Without this, `"The app crashed while checking opening hours"` gave `general` 5 points and overrode `"crashed"` (+3).
-3. **Contextual negation & `"this is not urgent"`**:
-   - Negators (`not`, `no`, `never`, `non`) within the two preceding words suppress descriptors like `"not broken"` or `"not urgent"`, so `"This is not urgent, what are your opening hours?"` does **not** trigger escalation.
-   - Multi-word failure phrases like `"could not log in"` and `"no refund"` are matched longest-first before single words (`"log in"`, `"refund"`), preventing naive negation from discarding genuine problems (`"I could not log in"` -> `technical`, `"I received no refund"` -> `billing`).
-4. **Dedicated `escalate` node preserving `category`**:
-   - Instead of overwriting `category`, `triage` keeps the underlying department (`billing`, `shipping`, etc.) and sets `urgent=True`. The router branches to `escalate`, making urgency visible in `app.stream()` paths while tagging the ticket `URGENT-<CATEGORY>-001`.
-5. **What counts as a failure & recovery**:
-   - **Input failure**: Empty/whitespace input is caught in `input_node` (`status="error"`, `category="invalid"`) and short-circuits to `output` instead of masquerading as a `general` inquiry.
-   - **Tool failure**: `tools.create_ticket` returning `status != "ok"` triggers `open_ticket_or_fallback()` in `nodes/helpers.py`, setting `status="degraded"`, `action="fallback_manual_queue"`, and recording the tool failure in `trace`.
-6. **Why LangGraph instead of a plain sequential script**:
-   - LangGraph separates state schema (`TriageState`), node work, and routing decisions (`add_conditional_edges`), accumulates per-node updates via reducers (`Annotated[list, operator.add]`), and gives step-by-step observability through `app.stream()`.
+- **Scores plus a priority order**, so a mixed message such as `My refund failed with an error` can mention both a refund and an error and still finish on one desk, with every contributing phrase written to the trace.
+- **Longest phrase first**, so a specific phrase is not double-counted as the shorter words inside it.
+- **A separate escalate node**, so urgency is visible in the path and the department is still stored on the state.
+- **Tools return a status**, so a down ticketing system is a result the agent can observe, not an uncaught crash.
+- **LangGraph rather than one long script**, so state, node work, and routing stay separate, and `app.stream()` can show the path.
 
 ---
 
-## Results & Verification
+## Known limits
 
-- **Execution demo**: Full `app.stream()` output across all 6 Slide 22 inquiries plus shipping, urgent escalation, negated urgency, and fixed misclassifications is saved in [docs/demo_output.md](docs/demo_output.md).
-- **Test suite**: `pytest -v` passes **19/19** test cases covering:
-  - Standard routing across all 5 categories (`billing`, `technical`, `shipping`, `general`, `complaint`)
-  - `app.stream()` node path assertions
-  - Urgent escalation vs. `"this is not urgent"`
-  - Input validation failure (`"   "`) and simulated ticketing tool failure (`monkeypatch`)
-  - Unclear (`"banana"`), contradictory (`"It is not broken, I just want a refund"`), and fixed misclassification cases (`"I could not log in"`, `"I received no refund"`, `"The app crashed while checking opening hours"`).
+- Unseen wording, slang, and typos can fall through to general, or to a weak similarity match. The phrase list and the prototype sentences are small on purpose.
+- Negation looks at the two words immediately before a phrase. `This is not urgent` is ignored. A longer sentence such as `I do not think this is really urgent` can still count as urgent.
+- One message goes to one desk.
+- Ticket numbers increase inside one running process (`BILLING-001`, then `BILLING-002`). Starting the program again starts the counts over. The tables in `tools.py` are in memory.
 
 ---
 
-## Known Limitations
+## Later implementations
 
-- **Vocabulary brittleness**: Purely rule-based matching will fall back to `general` on unseen synonyms, slang, or typos (e.g., `"my card was double billed"` works via `billed`, while `"my card got debited twice"` relies only on `twice`).
-- **Two-word negation window**: Complex long-distance negation (e.g., `"I do not think this is really urgent"`) outside the 2-word lookback window is not caught.
-- **Single-desk routing**: Each inquiry routes to one primary department rather than splitting multi-intent messages across two desks in parallel.
-- **Simulated tools**: `tools.py` uses in-memory dictionaries (`INFO`, `ORDERS`) and static ticket IDs (`*-001`) rather than external databases or persistent checkpoints.
+The following assignment extensions are natural next steps. This submission is the single-agent graph above.
+
+- **AtomSpace long-term memory through MeTTa.** Beliefs are computed for the current run. A later version can store them in an AtomSpace so a returning customer is remembered.
+- **Persistence and checkpoints.** A LangGraph checkpointer can pause a run and resume it after a failure. `compile()` currently starts fresh each call.
+- **Multi-agent handoffs.** The desks can become separate agents under a supervisor once their tools and instructions need to diverge further.
+- **Dynamic replanning.** A later loop can build a new plan when a tool fails repeatedly. Today a failed ticket tool degrades gracefully and the run ends.

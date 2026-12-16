@@ -8,20 +8,22 @@ EXAMPLES = [
     "This is unacceptable, worst service ever",
     "My refund failed with an error",
     "I can’t log in to pay my invoice",
-    # Milestone 4 extensions: shipping, urgency, negated urgency, fixed misclassification
+    # Milestone 4 & Priority 1 extensions
     "Where is my package? Tracking ORD-100 shows it was shipped",
     "Urgent: my payment failed and I need access now",
     "This is not urgent, what are your opening hours?",
     "I could not log in to view my account",
+    # Priority 2 extensions: unseen phrasing via TF-IDF + separate emotion/beliefs
+    "I got double debited on my bank statement",
+    "I am furious that my package ORD-200 is delayed",
 ]
 
 
 def run_with_stream(app, message: str, print_steps: bool = True) -> tuple[dict, list[str]]:
-
+    """Execute the graph using app.stream(), printing each node step as it runs."""
     state: dict = {"message": message, "trace": []}
     path: list[str] = []
 
-#OBSERVABILITY
     for step in app.stream({"message": message, "trace": []}, stream_mode="updates"):
         for node_name, updates in step.items():
             path.append(node_name)
@@ -41,7 +43,13 @@ def show(app, message: str) -> None:
     print(f"\nCustomer: {message}")
     result, path = run_with_stream(app, message, print_steps=True)
     print(f"Path:     {' -> '.join(path)}")
-    print(f"Category: {result['category']} (urgent={result.get('urgent', False)}, status={result.get('status')})")
+    print(
+        f"Category: {result['category']} "
+        f"(urgent={result.get('urgent', False)}, "
+        f"emotion={result.get('emotion', 'calm')}, "
+        f"confidence={result.get('confidence', 0.0)}, "
+        f"status={result.get('status')})"
+    )
     print(f"Action:   {result['action']}")
     print(f"Reply:    {result['response']}")
     print("Why:")

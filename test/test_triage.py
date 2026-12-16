@@ -96,3 +96,107 @@ def test_unclear_and_contradictory_inputs():
     assert contradictory["category"] == "billing"
     assert contradictory["action"] == "review_refund"
     assert any("ignored 'broken' (negated)" in line for line in contradictory["trace"])
+
+
+def test_priority1_billing_invoice_and_kb_orchestration():
+    app = build_graph()
+    result, path = run_with_stream(
+        app, "I was charged twice on invoice INV-100", print_steps=False
+    )
+    assert path == ["input", "triage", "billing", "output"]
+    assert result["category"] == "billing"
+    assert result["action"] == "check_duplicate_charge"
+    assert "$49.00" in result["response"]
+    assert any("lookup_invoice (INV-100 -> duplicate_charge)" in t for t in result["trace"])
+    assert any("search_kb -> KB-02" in t for t in result["trace"])
+
+
+def test_priority1_shipping_delayed_order_chains_carrier_alert():
+    app = build_graph()
+    result, path = run_with_stream(app, "Check my delayed package ORD-200", print_steps=False)
+    assert path == ["input", "triage", "shipping", "output"]
+    assert result["action"] == "investigate_delivery_issue"
+    assert "Carrier alert:" in result["response"]
+    assert any("lookup_order (ORD-200 -> delayed)" in t for t in result["trace"])
+    assert any("check_carrier_alerts -> active alert" in t for t in result["trace"])
+
+
+def test_priority1_general_uses_kb_search_for_location():
+    app = build_graph()
+    result = app.invoke({"message": "Where is your office location?", "trace": []})
+    assert result["category"] == "general"
+    assert result["action"] == "share_information"
+    assert tools.KB_ARTICLES[-1]["answer"] in result["response"]
+    assert any("search_kb -> KB-05" in t for t in result["trace"])
+
+
+def test_priority1_tools_customer_and_sequential_tickets():
+    cust = tools.lookup_customer("CUST-1")
+    assert cust["status"] == "ok"
+    assert cust["result"]["tier"] == "vip"
+
+    t1 = tools.create_ticket("audit")
+    t2 = tools.create_ticket("audit")
+    assert t1["result"] == "AUDIT-001"
+    assert t2["result"] == "AUDIT-002"
+
+
+def test_priority2_tfidf_handles_unseen_phrasing():
+    app = build_graph()
+
+    billing_res = app.invoke(
+        {"message": "I got double debited on my bank statement", "trace": []}
+    )
+    assert billing_res["category"] == "billing"
+    assert billing_res["confidence"] > 0.2
+    assert any("semantic 'billing'" in t for t in billing_res["trace"])
+
+    tech_res = app.invoke(
+        {"message": "I am unable to sign in to my dashboard", "trace": []}
+    )
+    assert tech_res["category"] == "technical"
+    assert any("semantic 'technical'" in t for t in tech_res["trace"])
+
+
+def test_priority2_separates_emotion_from_topic():
+    app = build_graph()
+    result = app.invoke(
+        {"message": "I am furious that my package ORD-200 is delayed", "trace": []}
+    )
+    assert result["category"] == "shipping"
+    assert result["emotion"] == "furious"
+    assert result["action"] == "investigate_delivery_issue"
+    assert result["beliefs"]["emotion"]["label"] == "furious"
+    assert result["beliefs"]["urgency"]["strength"] >= 0.55
+
+    calm_res = app.invoke(
+        {"message": "I am not angry, just checking my bill", "trace": []}
+    )
+    assert calm_res["category"] == "billing"
+    assert calm_res["emotion"] == "calm"
+
+
+def test_priority2_belief_revision_and_customer_prior():
+    app = build_graph()
+
+    vip_res = app.invoke(
+        {
+            "message": "My refund failed with an error",
+            "customer_id": "CUST-1",
+            "trace": [],
+        }
+    )
+    assert vip_res["category"] == "billing"
+    assert vip_res["beliefs"]["urgency"]["strength"] >= 0.30
+    assert any("customer prior" in r for r in vip_res["beliefs"]["revisions"])
+
+    neg_urg = app.invoke(
+        {"message": "This is not urgent, what are your opening hours?", "trace": []}
+    )
+    assert neg_urg["beliefs"]["urgency"]["strength"] == 0.05
+    assert any("revised urgency down" in r for r in neg_urg["beliefs"]["revisions"])
+
+    gibberish = app.invoke({"message": "banana", "trace": []})
+    assert gibberish["category"] == "general"
+    assert gibberish["confidence"] <= 0.20
+
