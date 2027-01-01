@@ -21,7 +21,7 @@ def billing_node(state: TriageState) -> dict: #handle billing inquiries and open
         action = "review_account"
         prefix = "We will review your billing."
 
-    inv_match = re.search(r"\bINV-\d+\b", raw, re.IGNORECASE)
+    inv_match = re.search(r"\bINV-\d+\b", raw, re.IGNORECASE)  #INV-100
     if inv_match:
         invoice_id = inv_match.group(0).upper()
         inv = tools.lookup_invoice(invoice_id)
