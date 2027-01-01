@@ -1,8 +1,7 @@
 from state import TriageState
 
 
-def input_node(state: TriageState) -> dict:
-    """Validate and normalize whitespace on the incoming customer message."""
+def input_node(state: TriageState) -> dict: #validate and normalize whitespace on the incoming customer message
     raw = state.get("message")
     message = " ".join(raw.split()) if isinstance(raw, str) else ""
     raw_cust = state.get("customer_id")

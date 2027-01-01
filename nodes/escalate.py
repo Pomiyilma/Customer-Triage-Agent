@@ -1,7 +1,7 @@
 from nodes.helpers import open_ticket_or_fallback
 from state import TriageState
 
-
+#creates a high pririty ticker
 def escalate_node(state: TriageState) -> dict:  #route urgent inquiries directly to human escalation while preserving category
     category = state.get("category") or "general"
     return open_ticket_or_fallback(
